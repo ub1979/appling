@@ -1,3 +1,22 @@
+SCOPE OF THIS NOTICE
+
+This MIT notice does NOT cover Appling C as a whole. It applies only to the
+parts adapted from the author's earlier Appling checkout, which builds on
+Hermes Agent by Nous Research (https://github.com/NousResearch/hermes-agent):
+
+- the initial React interface and its styling (ui/)
+- the avatars (ui/public/avatars/)
+- the template library, preview element picker and guided display helpers
+- the framework/design references and specialist playbooks adapted from it
+
+Changes and additions made for Appling C, and all other original Appling C
+material, are licensed under CC BY-NC-ND 4.0 by Dr. Usama Bukhari (ub1979):
+see LICENSE and LICENSING.md. Skills with their own license files keep them.
+
+The upstream notice follows unchanged.
+
+----------------------------------------------------------------------------
+
 MIT License
 
 Copyright (c) 2025 Nous Research
