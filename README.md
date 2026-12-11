@@ -386,3 +386,13 @@ npm run build
 See [VALIDATION.md](VALIDATION.md) for what was verified and what remains a live
 integration check. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for reused
 interface, skill and asset provenance.
+
+## Licence
+
+Original Appling C material is licensed under
+[CC BY-NC-ND 4.0](https://creativecommons.org/licenses/by-nc-nd/4.0/): credit
+the author, no commercial use, and no sharing of changed versions. Commercial
+use needs written permission from the author. Inherited and third-party
+material keeps its own licence. See [LICENSING.md](LICENSING.md), [LICENSE](LICENSE),
+[LICENSE-MIT.upstream](LICENSE-MIT.upstream) and
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
