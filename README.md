@@ -393,6 +393,5 @@ Original Appling C material is licensed under
 [CC BY-NC-ND 4.0](https://creativecommons.org/licenses/by-nc-nd/4.0/): credit
 the author, no commercial use, and no sharing of changed versions. Commercial
 use needs written permission from the author. Inherited and third-party
-material keeps its own licence. See [LICENSING.md](LICENSING.md), [LICENSE](LICENSE),
-[LICENSE-MIT.upstream](LICENSE-MIT.upstream) and
+material keeps its own licence. See [LICENSING.md](LICENSING.md), [LICENSE](LICENSE) (which ends with the MIT notice for the inherited parts) and
 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

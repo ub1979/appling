@@ -33,7 +33,7 @@ material. Keep and follow those notices.
   earlier Appling checkout, which builds on
   [Hermes Agent](https://github.com/NousResearch/hermes-agent) by Nous Research
   and other contributors. Inherited material keeps its upstream MIT license; the
-  notice is preserved in [LICENSE-MIT.upstream](LICENSE-MIT.upstream).
+  notice is at the end of [LICENSE](LICENSE).
 - **Skills with their own licenses** keep them, for example
   `skills/frontend-design/LICENSE.txt` (Apache 2.0),
   `skills/business-motion-film/LICENSE` (MIT) and the files in
