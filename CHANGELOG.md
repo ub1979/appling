@@ -31,9 +31,10 @@ which the desktop app lists.
 - A project whose saved Codex session is not in the new folder (or was
   archived) continues in a fresh session from its saved handoff instead of
   failing, and its token count starts from zero.
-- The 70 earlier Appling conversations in `~/.codex` were archived (not
-  deleted); 68 moved. Codex refused 2 because another program was still writing to
-  them ("already has an active writer"); they stay listed.
+- The 417 earlier Appling conversations in Codex's index were archived (not
+  deleted). Codex refused 2 because another program was still writing to them
+  ("already has an active writer"); they stay listed until archived in the
+  desktop app.
 
 **Validation:** `python -m pytest tests` and `cd ui && npm test && npm run
 build` pass. Real Codex 0.164.0 checks: ephemeral threads cannot be resumed
