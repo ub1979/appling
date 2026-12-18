@@ -28,6 +28,9 @@ _TASK_ACTIVITY = {
 }
 
 
+_GONE = re.compile(r'(?i)no rollout found|is archived|thread not found|unknown thread')
+
+
 def _diagnostic(value):
     text = str(value)
     for name, secret in os.environ.items():
@@ -319,9 +322,18 @@ def execute(connection, run):
             params['model'] = run.model
         if connection.get('model_provider'):
             params['modelProvider'] = connection['model_provider']
+        result = None
         if run.session:
-            result = rpc('thread/resume', dict(threadId=run.session, **params))
-        else:
+            try:
+                result = rpc('thread/resume', dict(threadId=run.session, **params))
+            except RuntimeError as exc:
+                # A session saved before Appling had its own Codex folder (or archived since) is not
+                # here. The briefing is complete on its own, so a fresh thread loses nothing durable.
+                if not _GONE.search(str(exc)):
+                    raise
+                run.emit('context_checkpoint', text='The saved Codex session is not available; '
+                         'continuing in a new session from the saved project handoff.')
+        if result is None:
             result = rpc('thread/start', params)
         thread_id = result['thread']['id']; known_threads.add(thread_id); run.save_session(thread_id)
         run.emit('engine_configuration',model=result.get('model') or run.model or 'provider-default',

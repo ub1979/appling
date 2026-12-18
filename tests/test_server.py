@@ -88,6 +88,13 @@ def test_connection_test_uses_selected_saved_connection_and_model(client,monkeyp
     assert c.post('/api/settings/connections/missing/test',json={'model':'anything'}).status_code==400
 
 
+def test_codex_sign_in_route_only_starts_codex_sign_in(client,monkeypatch):
+    c,app,_=client;calls=[]
+    monkeypatch.setattr('appling.server.connections.codex_login',lambda conn:calls.append(conn) or dict(started=True,message='Opening.',home='x'))
+    assert c.post('/api/settings/connections/codex/login').json()['started'];assert calls[0]['engine']=='codex'
+    assert c.post('/api/settings/connections/missing/login').status_code==400
+
+
 def test_agent_slots_are_separate_from_concurrent_project_limit(client):
     c,app,tmp=client
     updated=c.post('/api/settings',json={'parallel_work':{'agents_per_project':4}})

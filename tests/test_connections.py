@@ -27,6 +27,64 @@ def test_codex_catalogue_uses_live_rpc_with_pagination_and_account(tmp_path):
     assert result['default_model']=='coder-two';assert result['state']=='ready'
 
 
+def test_codex_runs_in_applings_own_codex_folder_never_the_desktop_apps(tmp_path,monkeypatch,codex_home_stays_temporary):
+    # Codex saves each conversation in its home folder and the desktop app lists that folder.
+    monkeypatch.setenv('CODEX_HOME',str(tmp_path/'personal'))
+    seen=tmp_path/'seen.json'
+    binary=executable(tmp_path,f'''
+        import sys,json,os
+        open({str(seen)!r},'w').write(json.dumps(os.environ.get('CODEX_HOME')))
+        for line in sys.stdin:
+            m=json.loads(line);method=m.get('method');r={{}}
+            if method=='initialized':continue
+            if method=='account/read':r={{'account':None,'requiresOpenaiAuth':True}}
+            if method=='model/list':r={{'data':[{{'model':'coder'}}],'nextCursor':None}}
+            print(json.dumps({{'id':m['id'],'result':r}}),flush=True)
+    ''')
+    result=connections.discover({'engine':'codex','binary':binary})
+    assert json.loads(seen.read_text())==str(codex_home_stays_temporary)
+    assert result['state']=='login_required' and 'Sign in to Codex' in result['message']
+    assert environment()['CODEX_HOME']==str(codex_home_stays_temporary)
+
+
+def test_codex_folder_defaults_under_the_appling_folder_and_is_private(tmp_path,monkeypatch):
+    from appling.engines import codex_home, codex_login_command
+    monkeypatch.delenv('APPLING_CODEX_HOME');monkeypatch.setenv('HOME',str(tmp_path));monkeypatch.setenv('USERPROFILE',str(tmp_path))
+    home=codex_home()
+    assert home==tmp_path/'.appling'/'codex' and home.is_dir()
+    if sys.platform!='win32':assert home.stat().st_mode&0o077==0
+    assert str(home) in codex_login_command() and 'codex login' in codex_login_command()
+
+
+def test_codex_folder_starts_with_the_owners_model_and_approval_defaults_only(tmp_path,monkeypatch):
+    import tomllib
+    from appling.engines import codex_home
+    personal=tmp_path/'personal';personal.mkdir()
+    (personal/'config.toml').write_text('notify = ["hook"]\nmodel = "coder-9"\napprovals_reviewer = "auto_review"\n'
+                                        '[mcp_servers.x]\ncommand = "x"\n[projects."/p"]\ntrust_level = "trusted"\n')
+    monkeypatch.setenv('CODEX_HOME',str(personal));monkeypatch.setenv('APPLING_CODEX_HOME',str(tmp_path/'own'))
+    config=tomllib.loads((codex_home()/'config.toml').read_text())
+    assert config=={'model':'coder-9','approvals_reviewer':'auto_review'}
+    (tmp_path/'own'/'config.toml').write_text('model = "mine"\n')   # the owner's later edits are kept
+    codex_home();assert (tmp_path/'own'/'config.toml').read_text()=='model = "mine"\n'
+
+
+def test_codex_sign_in_starts_codex_login_for_applings_folder(tmp_path,codex_home_stays_temporary):
+    import time
+    seen=tmp_path/'seen.json'
+    binary=executable(tmp_path,f'''
+        import sys,json,os
+        open({str(seen)!r},'w').write(json.dumps([sys.argv[1:],os.environ.get('CODEX_HOME')]))
+    ''')
+    result=connections.codex_login({'engine':'codex','binary':binary})
+    assert result['started'] and result['home']==str(codex_home_stays_temporary)
+    for _ in range(100):
+        if seen.exists():break
+        time.sleep(0.05)
+    assert json.loads(seen.read_text())==[['login'],str(codex_home_stays_temporary)]
+    assert 'appling-sign-in.log' in result['message'] and 'codex login' in result['message']
+
+
 def test_copilot_models_come_from_acp_session(tmp_path):
     binary=executable(tmp_path,'''
         import sys,json
@@ -158,7 +216,7 @@ def test_claude_pretty_printed_json_result_is_parsed_as_an_envelope(tmp_path):
 def test_readiness_check_names_a_missing_or_signed_out_program_and_never_blocks_on_doubt(tmp_path,monkeypatch):
     monkeypatch.setattr(connections,'_READY',{})
     missing=connections.not_ready({'engine':'codex','binary':str(tmp_path/'nowhere')})
-    assert 'not installed' in missing and 'codex login' in missing
+    assert 'not installed' in missing and 'Sign in to Codex' in missing
     out=tmp_path/'out';out.mkdir()
     signed_out=executable(out,'import json\nprint(json.dumps({"loggedIn":False}))\n')
     reason=connections.not_ready({'engine':'claude-cli','binary':signed_out})

@@ -634,8 +634,12 @@ class Workflow:
         self.store.update(pid,engine=key,requirements_started=True)
         usage_baseline=state.get('session_usage',{}).get(session_key,{})
         def save_session(sid):
+            nonlocal usage_baseline
             with self.lock:
-                current=self.store.get(pid);self.store.update(pid,sessions={**current['sessions'],session_key:sid})
+                current=self.store.get(pid)
+                if current['sessions'].get(session_key) not in {None,sid}:
+                    usage_baseline={}   # a new engine session counts its tokens from zero
+                self.store.update(pid,sessions={**current['sessions'],session_key:sid})
         def save_usage(usage):
             if 'total' in usage:
                 total=usage['total']

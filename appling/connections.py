@@ -11,7 +11,7 @@ import time
 from pathlib import Path
 import httpx
 from . import __version__, procs
-from .engines import Run, environment, execute
+from .engines import Run, codex_home, codex_login_command, environment, execute
 from .engines.claude_support import MODEL_IDS, CliError, claude_environment
 
 
@@ -109,7 +109,7 @@ def discover(connection):
     try:
         if engine=='codex':
             binary=connection.get('binary','codex')
-            if not shutil.which(binary):raise DiscoveryError('Codex CLI is not installed or is missing from PATH. Install it, then run codex login.')
+            if not shutil.which(binary):raise DiscoveryError('Codex CLI is not installed or is missing from PATH. Install it, then use Sign in to Codex in Settings.')
             with tempfile.TemporaryDirectory(prefix='appling-models-') as cwd:
                 rpc=RpcProcess([binary,'app-server','--listen','stdio://'],cwd)
                 try:
@@ -127,7 +127,7 @@ def discover(connection):
                         cursor=result.get('nextCursor')
                         if not cursor:break
                     if not account.get('account') and account.get('requiresOpenaiAuth',True):
-                        state='login_required';message='Codex models loaded, but no active login was reported. Run codex login, then test the connection.'
+                        state='login_required';message='Codex is not signed in for Appling. Use Sign in to Codex in Settings (Appling keeps its own Codex sign-in, apart from the desktop app), then test the connection.'
                     else:message='Codex account and model catalogue loaded. Test the selected model to confirm generation.'
                 finally:rpc.close()
         elif engine=='copilot':
@@ -176,13 +176,35 @@ def discover(connection):
             message='Could not reach the provider. Check the server address, network access and whether Ollama is running.'
         elif isinstance(exc,subprocess.TimeoutExpired):message='CLI login check timed out. Check its login and version.'
         else:message='Could not discover models. Check the provider endpoint, CLI installation and login.'
-        login={'codex':'codex login','copilot':'copilot login','claude-cli':'claude auth login'}.get(engine)
-        if login and login not in message:message+=f' To sign in, run {login}.'
+        login={'codex':codex_login_command(),'copilot':'copilot login','claude-cli':'claude auth login'}.get(engine)
+        if login and login not in message and 'Sign in to Codex' not in message:message+=f' To sign in, run {login}.'
     return dict(models=list(dict.fromkeys([*names,*configured])),default_model=default_model,
                 state=state,message=message,source=source,checked_at=time.time())
 
 
 _READY={}
+SIGN_IN='Use Sign in to Codex in Settings (Appling keeps its own Codex sign-in, apart from the desktop app)'
+
+
+def codex_login(connection):
+    """Start Codex's own browser sign-in for Appling's Codex folder. Codex opens the browser page and
+    finishes by itself; the owner signs in there. Appling never sees the password."""
+    binary=connection.get('binary','codex')
+    if not shutil.which(binary):raise DiscoveryError('Codex CLI is not installed or is missing from PATH.')
+    log=codex_home()/'appling-sign-in.log'
+    with open(log,'w',encoding='utf-8') as out:   # keeps the sign-in link if no browser opens
+        proc=procs.detached(procs.command([binary,'login']),env=environment(),stdin=subprocess.DEVNULL,
+                            stdout=out,stderr=subprocess.STDOUT)
+    def finish():   # reap it, and end a sign-in nobody completed so it does not hold its port forever
+        try:proc.wait(timeout=600)
+        except subprocess.TimeoutExpired:procs.stop(proc,2)
+    threading.Thread(target=finish,daemon=True).start()
+    _READY.clear()
+    return dict(started=True,pid=proc.pid,home=str(codex_home()),
+                message=f'A Codex sign-in page is opening in your browser. Finish signing in there, then test the connection. '
+                        f'If no page opens, the sign-in link is in {log}, or run this in a terminal: {codex_login_command()}')
+
+
 _CLIS={'codex':('codex','Codex CLI','codex login'),'claude-cli':('claude','Claude Code CLI','claude auth login'),
        'copilot':('copilot','Copilot CLI','copilot login')}
 
@@ -196,7 +218,8 @@ def not_ready(connection,ttl=120):
     checked=_READY.get((engine,binary))
     if checked and time.monotonic()-checked<ttl:return None
     if not shutil.which(binary):
-        return f'{label} is not installed or is missing from PATH. Install it, run {login} in a terminal, then send a message to continue.'
+        then='use Sign in to Codex in Settings' if engine=='codex' else f'run {login} in a terminal'
+        return f'{label} is not installed or is missing from PATH. Install it, {then}, then send a message to continue.'
     signed_out=False
     try:
         if engine=='claude-cli':
@@ -210,6 +233,8 @@ def not_ready(connection,ttl=120):
     except (OSError,ValueError,AttributeError,subprocess.TimeoutExpired):
         signed_out=False
     if signed_out:
+        if engine=='codex':
+            return f'Codex is not signed in for Appling. {SIGN_IN}, then send a message to continue.'
         return f'{label} is not signed in. Run {login} in a terminal, then send a message to continue.'
     _READY[(engine,binary)]=time.monotonic()   # only a ready answer is remembered, so a fresh sign-in is seen at once
     return None

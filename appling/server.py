@@ -456,6 +456,15 @@ def create_app(home=None,execute=None):
         model_cache.pop(key,None)
         return result
 
+    @app.post('/api/settings/connections/{key}/login')
+    async def connection_login(key:str):
+        s=workflow.settings();conn=s['connections'].get(key)
+        if not conn or conn.get('engine')!='codex':raise ValueError('Only Codex connections sign in from here.')
+        try:result=connections.codex_login(conn)
+        except connections.DiscoveryError as exc:raise ValueError(str(exc)) from exc
+        model_cache.pop(key,None)
+        return result
+
     @app.get('/api/engines')
     def engines_list():
         return dict(engines=available())

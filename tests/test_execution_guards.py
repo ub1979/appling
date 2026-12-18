@@ -255,3 +255,18 @@ def test_invocations_record_model_effort_and_instruction_provenance(tmp_path):
         assert e['model']=='chosen-model' and e['effort']=='high' and e['source_access']=='read-only'
         assert len(e['instructions_sha256'])==64 and e['run_id']
     finally:w.shutdown()
+
+
+def test_a_replacement_engine_session_counts_its_tokens_from_zero(tmp_path):
+    # When a saved Codex session is gone, the engine starts a new one; its token totals start at zero.
+    sessions=iter([('first',1000),('second',10)])
+    def engine(c,r):
+        sid,total=next(sessions);r.save_session(sid);r.save_usage({'total':{'inputTokens':total,'outputTokens':0}})
+        return dict(status='completed')
+    s,w,pid,_=fixture(tmp_path,engine)
+    try:
+        w.invoke(pid,'task-planner','Read only',readonly=True)
+        w.invoke(pid,'task-planner','Read only',readonly=True)
+        usage=[e['usage']['input_tokens'] for e in s.events(pid) if e['type']=='usage']
+        assert usage==[1000,10]
+    finally:w.shutdown()

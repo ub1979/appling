@@ -303,3 +303,32 @@ def test_sub_agent_activity_items_report_child_lifecycle_without_invented_goals(
     assert helpers[2]['goal']=='Codex agent child-2'
     assert not any(e['type']=='tool' and e.get('name')=='subAgentActivity' for e in events)
     assert any(e['type']=='native_agent_usage' and e['thread_id']=='child-1' for e in events)
+
+
+@pytest.mark.parametrize('error,fresh',[('no rollout found for thread id old',True),
+                                        ('session old is archived. Run `codex unarchive old`',True),
+                                        ('model is overloaded',False)])
+def test_a_saved_session_missing_from_this_codex_folder_starts_a_fresh_one(tmp_path,error,fresh):
+    log=tmp_path/'calls'
+    exe=binary(tmp_path, f'''
+import json,sys
+for line in sys.stdin:
+ m=json.loads(line);method=m.get('method')
+ if method: open({str(log)!r},'a').write(method+'\\n')
+ if method=='initialize':print(json.dumps({{'id':m['id'],'result':{{}}}}),flush=True)
+ elif method=='thread/resume':print(json.dumps({{'id':m['id'],'error':{{'code':-32600,'message':{error!r}}}}}),flush=True)
+ elif method=='thread/start':print(json.dumps({{'id':m['id'],'result':{{'thread':{{'id':'fresh'}}}}}}),flush=True)
+ elif method=='turn/start':
+  print(json.dumps({{'id':m['id'],'result':{{'turn':{{'id':'turn'}}}}}}),flush=True)
+  print(json.dumps({{'method':'item/completed','params':{{'item':{{'type':'agentMessage','text':'{{"status":"completed"}}'}}}}}}),flush=True)
+  print(json.dumps({{'method':'turn/completed','params':{{'turn':{{'status':'completed'}}}}}}),flush=True)
+''')
+    saved=[];events=[]
+    run=Run(tmp_path,'instructions','task',session='old',save_session=saved.append,emit=lambda t,**f:events.append(t))
+    if fresh:
+        assert execute({'binary':exe},run)['status']=='completed'
+        assert saved==['fresh'] and 'context_checkpoint' in events
+        assert log.read_text().split()[1:4]==['initialized','thread/resume','thread/start']
+    else:
+        with pytest.raises(RuntimeError,match='overloaded'):execute({'binary':exe},run)
+        assert 'thread/start' not in log.read_text()

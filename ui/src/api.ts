@@ -347,6 +347,7 @@ export const api = {
     call<AiSettings>("POST", `/api/settings/agents/${id}`, { selection }),
   effortSave: (effort: string) => call<AiSettings["hermes_effort"]>("POST", "/api/settings/effort", { effort }),
   modelOptions: (refresh = false) => call<ModelOptions>("GET", `/api/settings/models${refresh ? "?refresh=true" : ""}`),
+  codexSignIn: (provider: string) => call<{ started: boolean; message: string; home: string }>("POST", `/api/settings/connections/${encodeURIComponent(provider)}/login`),
   testConnection: (provider: string, model: string) => call<ConnectionTestResult>("POST", `/api/settings/connections/${encodeURIComponent(provider)}/test`, { model }),
   modelSave: (provider: string, model: string, confirm: boolean) =>
     call<{ ok: boolean; confirm_required?: boolean; message?: string }>("POST", "/api/settings/model", { provider, model, confirm }),

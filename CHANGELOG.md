@@ -10,6 +10,38 @@ the original Appling `main` branch.
 | `main` (pushed as `appling_c`) | Current Appling C. New projects build in **direct mode**. Blocks mode is still available on request. |
 | `block_branch` | New projects default to **blocks mode**, with interfaces agreed first and a serial fallback. Direct mode can be chosen at setup. |
 
+## 2026-12-18: Appling's Codex chats stay out of the desktop app
+
+**Fixed:** Appling's build conversations (task briefs and JSON results)
+appeared in the ChatGPT/Codex desktop app. Appling ran the owner's own Codex
+install, and Codex saves every conversation in its home folder (`~/.codex`),
+which the desktop app lists.
+
+- Appling now runs Codex with its own folder, `~/.appling/codex`
+  (`APPLING_CODEX_HOME` moves it), even when `CODEX_HOME` is set. Its
+  conversations, sign-in and Codex settings are kept apart from the owner's.
+- Appling therefore needs its own Codex sign-in, once: **Settings → AI
+  connections → Sign in to Codex** starts Codex's browser sign-in for that
+  folder; its output, including the sign-in link, goes to
+  `appling-sign-in.log` there. Sign-in messages now point there instead of
+  plain `codex login`.
+- The new folder starts with only the default model, effort, approval
+  reviewer and service tier from `~/.codex/config.toml`, so builds behave as
+  before. No sign-in, projects, plugins, MCP servers or hooks are copied.
+- A project whose saved Codex session is not in the new folder (or was
+  archived) continues in a fresh session from its saved handoff instead of
+  failing, and its token count starts from zero.
+- The 70 earlier Appling conversations in `~/.codex` were archived (not
+  deleted); 68 moved. Codex refused 2 because another program was still writing to
+  them ("already has an active writer"); they stay listed.
+
+**Validation:** `python -m pytest tests` and `cd ui && npm test && npm run
+build` pass. Real Codex 0.164.0 checks: ephemeral threads cannot be resumed
+after a restart, and archived ones need unarchiving, so neither fits; a
+separate folder does. Browser check of the Settings button with a stand-in
+`codex`: `docs/evidence/codex-own-folder-sign-in.jpg`. **Not checked:** a real
+sign-in and build in the new folder, which needs the owner's sign-in.
+
 ## 2026-11-26: Windows support and a Copilot fix
 
 **Fixed:** Copilot "Test connection" failed with "The CLI exited without a

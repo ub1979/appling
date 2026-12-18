@@ -279,7 +279,7 @@ function Connections({ settings, options, onSave }: { settings: AiSettings; opti
   };
   return <section className="card card-pad">
     <h2 style={{ fontSize: 20 }}>AI connections</h2>
-    <p className="muted small">CLI connections use their existing login. API keys stay in environment variables; never paste them into chat. No automatic provider fallback.</p>
+    <p className="muted small">CLI connections use their existing login, except Codex: Appling keeps its own Codex sign-in and history, so its build chats stay out of the ChatGPT/Codex desktop app. API keys stay in environment variables; never paste them into chat. No automatic provider fallback.</p>
     <div className="agent-status">{settings.installed.map((item) => <p key={item.id} className="small">{item.installed ? "✓" : "○"} {item.label} · {item.installed ? "installed" : "not installed"}</p>)}</div>
     <label><span className="field-label">Connection</span><select className="input" value={id in settings.connections ? id : ":new:"} onChange={(event) => select(event.target.value === ":new:" ? "custom-api" : event.target.value)}>
       {Object.entries(settings.connections).map(([key, connection]) => <option key={key} value={key}>{connection.label}</option>)}
@@ -296,12 +296,27 @@ function Connections({ settings, options, onSave }: { settings: AiSettings; opti
     <label><span className="field-label">Model IDs (comma separated; Ollama also discovers installed models)</span><input className="input" value={(value.models ?? []).join(", ")} onChange={(event) => setValue({ ...value, models: event.target.value.split(",").map((model) => model.trim()).filter(Boolean) })} /></label>
     <button className="btn primary" disabled={saving} style={{ marginTop: 12 }} onClick={() => void save()}>{saving ? "Saving…" : "Save connection"}</button>
     <DiscoveryStatus provider={provider} />
+    {value.engine === "codex" && !changed && <CodexSignIn provider={id} />}
     <label><span className="field-label">Model to test</span><input className="input" list="test-models" value={testModel} onChange={(event) => setTestModel(event.target.value)} placeholder={["codex", "claude-cli", "copilot"].includes(value.engine) ? "Leave empty for the CLI default" : "Choose or enter a model ID"} /></label>
     <datalist id="test-models">{provider?.models.map((model) => <option key={model} value={model} />)}</datalist>
     {changed && <p className="small muted">Save the connection changes before testing.</p>}
     <ConnectionCheck key={`${id}:${testModel}`} provider={id} model={testModel} disabled={changed || (!testModel && !["codex", "claude-cli", "copilot"].includes(value.engine))} />
     {(problem || notice) && <p className="small" role="status">{problem || notice}</p>}
   </section>;
+}
+
+export function CodexSignIn({ provider }: { provider: string }) {
+  const [state, setState] = useState<"idle" | "starting" | "started">("idle");
+  const [message, setMessage] = useState("");
+  const start = async () => {
+    setState("starting"); setMessage("");
+    try { const result = await api.codexSignIn(provider); setMessage(result.message); setState("started"); }
+    catch (error) { setMessage(error instanceof Error ? error.message : String(error)); setState("idle"); }
+  };
+  return <div style={{ marginTop: 12 }}>
+    <button className="btn" disabled={state === "starting"} onClick={() => void start()}>{state === "starting" ? "Opening sign-in…" : "Sign in to Codex"}</button>
+    {message && <p className="small" role="status">{message}</p>}
+  </div>;
 }
 
 export function DiscoveryStatus({ provider }: { provider?: ModelOptions["providers"][number] }) {

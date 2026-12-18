@@ -14,6 +14,14 @@ to use, or run Ollama locally.
 ./start.sh
 ```
 
+Codex is the exception: Appling runs it with its own Codex folder,
+`~/.appling/codex` (set `APPLING_CODEX_HOME` to move it). Codex saves every
+conversation in its folder and the ChatGPT/Codex desktop app lists that folder,
+so Appling's build conversations stay out of your own Codex history. It also
+means Appling has its own Codex sign-in: use **Settings → AI connections →
+Sign in to Codex** once, or run
+`mkdir -p ~/.appling/codex && CODEX_HOME="$HOME/.appling/codex" codex login`.
+
 The launcher creates its own Python environment, installs dependencies, builds
 the interface and opens **http://127.0.0.1:9210**, or the next available port if
 9210 is occupied. The actual URL is printed in the terminal and opened in the
@@ -44,11 +52,13 @@ Appling runs natively on Windows; WSL is not needed. This support is new and
 has been tested only on macOS so far, so report anything that fails on Windows.
 Install Python 3.11+
 (tick "Add python.exe to PATH"), Git and Node.js 22+, then install Codex and
-sign in from a normal Windows terminal:
+sign in for Appling from a normal Windows terminal (or use Sign in to Codex in
+Settings once Appling is running):
 
 ```bat
 npm install -g @openai/codex
-codex login
+mkdir "%USERPROFILE%\.appling\codex" 2>nul
+set "CODEX_HOME=%USERPROFILE%\.appling\codex" && codex login
 ```
 
 From the Appling folder, in Command Prompt type `start.bat`; in PowerShell type
